@@ -82,7 +82,9 @@ class Workstation(Document):
 				)
 
 	def before_save(self):
-		self.set_data_based_on_workstation_type()
+		if self.has_value_changed("workstation_type"):
+			self.set_data_based_on_workstation_type()
+
 		self.set_hour_rate()
 		self.set_total_working_hours()
 		self.disabled_workstation()
@@ -101,9 +103,6 @@ class Workstation(Document):
 				self.total_working_hours += row.hours
 
 	def validate_working_hours(self, row):
-		if not (row.start_time and row.end_time):
-			frappe.throw(_("Row #{0}: Start Time and End Time are required").format(row.idx))
-
 		if get_time(row.start_time) >= get_time(row.end_time):
 			frappe.throw(_("Row #{0}: Start Time must be before End Time").format(row.idx))
 
@@ -115,9 +114,6 @@ class Workstation(Document):
 
 	@frappe.whitelist()
 	def set_data_based_on_workstation_type(self):
-		if self.workstation_costs:
-			return
-
 		if self.workstation_type:
 			data = frappe.get_all(
 				"Workstation Cost",
@@ -125,6 +121,9 @@ class Workstation(Document):
 				filters={"parent": self.workstation_type, "parenttype": "Workstation Type"},
 				order_by="idx",
 			)
+
+			if data:
+				self.workstation_costs = []
 
 			for row in data:
 				self.append(
